@@ -1,1 +1,3 @@
-# This Project Uses Entirely Synthetic Data
+# Retail Workforce Analytics
+
+This Project Uses Entirely Synthetic Data
