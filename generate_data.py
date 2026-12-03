@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-random.seed(42)  # same "random" data on every run
+random.seed(42)
 
-START_DATE = datetime(2026, 11, 2)  # a Monday
+START_DATE = datetime(2026, 11, 2)
 NUM_DAYS = 28
 EMPLOYEES_PER_DEPT = 10
 
@@ -55,10 +55,51 @@ for week in range(NUM_DAYS // 7):
                 "clock_out": clock_out,
             })
 
-shifts_df = pd.DataFrame(shifts).sort_values(["date", "employee_id"])
+# plant timekeeping errors, each original shift is used for at most one error
+ERROR_COUNTS = {
+    "missing_clock_out": 12,
+    "duplicate": 8,
+    "invalid_duration": 4,
+    "overlapping_shift": 8,
+}
+targets = random.sample(range(len(shifts)), sum(ERROR_COUNTS.values()))
+
+for error_type, count in ERROR_COUNTS.items():
+    for n in range(count):
+        shift = shifts[targets.pop()]
+
+        if error_type == "missing_clock_out":
+            shift["clock_out"] = None
+            shift["error_type"] = error_type
+        elif error_type == "duplicate":
+            shifts.append({**shift, "error_type": error_type})
+        elif error_type == "invalid_duration":
+            if n % 2 == 0:
+                # clock out before clock in
+                shift["clock_out"] = shift["clock_in"] - timedelta(minutes=random.randint(30, 240))
+            else:
+                # over 16 hours, capped so it doesn't run into the next morning's shift
+                shift["clock_out"] = shift["clock_in"] + timedelta(minutes=random.randint(990, 1050))
+            shift["error_type"] = error_type
+        elif error_type == "overlapping_shift":
+            start = shift["scheduled_start"] + timedelta(hours=random.randint(1, 3))
+            end = start + timedelta(hours=random.choice([4, 6]))
+            shifts.append({
+                **shift,
+                "scheduled_start": start,
+                "scheduled_end": end,
+                "clock_in": start + timedelta(minutes=random.randint(-5, 7)),
+                "clock_out": end + timedelta(minutes=random.randint(-7, 10)),
+                "error_type": error_type,
+            })
+
+shifts_df = pd.DataFrame(shifts).sort_values(["date", "employee_id", "clock_in"])
 shifts_df.insert(0, "shift_id", range(1, len(shifts_df) + 1))
+errors_df = shifts_df.loc[shifts_df["error_type"].notna(), ["shift_id", "error_type"]]
+shifts_df = shifts_df.drop(columns="error_type")
 
 Path("data").mkdir(exist_ok=True)
 pd.DataFrame(employees).to_csv("data/employees.csv", index=False)
 shifts_df.to_csv("data/labor_data.csv", index=False)
-print(f"{len(employees)} employees, {len(shifts_df)} shifts")
+errors_df.to_csv("data/injected_errors.csv", index=False)
+print(f"{len(employees)} employees, {len(shifts_df)} shifts, {len(errors_df)} injected errors")
