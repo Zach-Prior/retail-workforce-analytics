@@ -46,6 +46,8 @@ labor = add_hours_and_cost(labor, "actual", "clock_in", "clock_out")
 labor["hours_variance"] = labor["actual_hours"] - labor["scheduled_hours"]
 labor["cost_variance"] = labor["actual_cost"] - labor["scheduled_cost"]
 
+labor.sort_values("shift_id").to_csv(OUTPUT_DIR / "clean_shifts.csv", index=False)
+
 print(f"Excluded {len(flagged)} flagged shifts (see {REVIEW_PATH}), analyzing {len(labor)}\n")
 
 pd.set_option("display.width", 200)
