@@ -9,6 +9,15 @@ OT_MULTIPLIER = 1.5
 OUTPUT_DIR = Path("output")
 
 
+def to_cents(dollars):
+    """Round to the cent, halves up (payroll convention; pandas .round() rounds halves to even).
+
+    The 1e-6-cent nudge makes true half-cents stored as ...4999 round up. Costs here move in
+    steps of 1/60 cent, so it can't change any value that isn't a true half.
+    """
+    return ((dollars * 100 + 0.5 + 1e-6) // 1) / 100
+
+
 def add_hours_and_cost(df, kind, start_col, end_col):
     """Add {kind}_hours, {kind}_ot_hours and {kind}_cost columns.
 
@@ -22,7 +31,9 @@ def add_hours_and_cost(df, kind, start_col, end_col):
 
     df[f"{kind}_hours"] = hours
     df[f"{kind}_ot_hours"] = ot_hours
-    df[f"{kind}_cost"] = (hours + ot_hours * (OT_MULTIPLIER - 1)) * df["hourly_rate"]
+    # The only place dollars are rounded: each shift is costed in whole cents, so every
+    # total built from shifts (by department, day, week, or in a pivot) agrees to the cent.
+    df[f"{kind}_cost"] = to_cents((hours + ot_hours * (OT_MULTIPLIER - 1)) * df["hourly_rate"])
     return df
 
 
@@ -44,7 +55,8 @@ labor["week"] = labor["date"] - pd.to_timedelta(labor["date"].dt.weekday, unit="
 labor = add_hours_and_cost(labor, "scheduled", "scheduled_start", "scheduled_end")
 labor = add_hours_and_cost(labor, "actual", "clock_in", "clock_out")
 labor["hours_variance"] = labor["actual_hours"] - labor["scheduled_hours"]
-labor["cost_variance"] = labor["actual_cost"] - labor["scheduled_cost"]
+# already whole cents; round() only clears float noise like 3.7699999999
+labor["cost_variance"] = (labor["actual_cost"] - labor["scheduled_cost"]).round(2)
 
 labor.sort_values("shift_id").to_csv(OUTPUT_DIR / "clean_shifts.csv", index=False)
 

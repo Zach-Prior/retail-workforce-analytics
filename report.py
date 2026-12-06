@@ -138,11 +138,31 @@ def clean_sheet(ws, shifts):
     ws.add_table(table)
 
 
+def cents(values):
+    return (values * 100).round().astype(int)
+
+
+def check_dollars(shifts, dept, day):
+    """Stop if the summary CSVs' dollars don't match the shift-level data to the cent."""
+    cost_cols = ["scheduled_cost", "actual_cost"]
+    # Group totals can each be right while their sum is off by cents if shifts carry
+    # fractions of a cent, so require whole cents at the shift level first.
+    if ((shifts[cost_cols] * 100 - cents(shifts[cost_cols])).abs() > 1e-6).any().any():
+        raise ValueError("Shift costs in clean_shifts.csv aren't whole cents; rerun analyze.py")
+    for summary, key in [(dept, "department"), (day, "date")]:
+        from_shifts = cents(shifts.groupby(key)[cost_cols].sum())
+        from_summary = cents(summary.set_index(key)[cost_cols])
+        if not from_shifts.equals(from_summary):
+            raise ValueError(f"Cost totals by {key} don't match clean_shifts.csv; rerun analyze.py")
+
+
 def main():
     dept = read("summary_by_department.csv")
     day = read("summary_by_day.csv")
     flagged = read("flagged_shifts.csv")
     shifts = read("clean_shifts.csv")
+    check_dollars(shifts, dept, day)
+    shifts.insert(shifts.columns.get_loc("week") + 1, "weekday", shifts["date"].dt.strftime("%a"))
     flagged = flagged[["flag_reason"] + [c for c in flagged.columns if c != "flag_reason"]]
 
     wb = Workbook()
