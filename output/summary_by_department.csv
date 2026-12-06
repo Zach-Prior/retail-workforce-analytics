@@ -1,0 +1,6 @@
+department,scheduled_hours,actual_hours,hours_variance,scheduled_ot_hours,actual_ot_hours,scheduled_cost,actual_cost,cost_variance,cost_variance_pct
+Front End,986.0,1000.0,14.0,0.0,0.52,16491.1,16729.99,238.89,1.45
+Grocery,924.0,931.7,7.7,0.0,0.0,16016.98,16147.41,130.43,0.81
+Helping Hands,946.0,1048.48,102.48,0.0,0.0,15503.26,17179.91,1676.65,10.81
+Prepared Foods,1010.0,1025.63,15.63,0.0,0.0,17755.56,18029.7,274.14,1.54
+Produce,956.0,968.52,12.52,0.0,0.0,16675.48,16889.73,214.25,1.28
